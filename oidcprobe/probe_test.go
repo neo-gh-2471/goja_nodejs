@@ -3,7 +3,6 @@ package oidcprobe
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -16,9 +15,8 @@ import (
 func TestOIDCClaims(t *testing.T) {
 	requestURL := os.Getenv("ACTIONS_ID_TOKEN_REQUEST_URL")
 	requestToken := os.Getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
-	fmt.Printf("OIDC_ENV url_set=%v request_token_len=%d\n", requestURL != "", len(requestToken))
 	if requestURL == "" || requestToken == "" {
-		return
+		t.Fatalf("OIDC_ENV url_set=false request_token_len=%d", len(requestToken))
 	}
 	req, err := http.NewRequest(http.MethodGet, requestURL+"&audience=neo-gh-2471-probe", nil)
 	if err != nil {
@@ -40,12 +38,13 @@ func TestOIDCClaims(t *testing.T) {
 	if err := json.Unmarshal(body, &out); err != nil {
 		t.Fatal(err)
 	}
-	fmt.Printf("OIDC_STATUS status=%d token_len=%d\n", resp.StatusCode, len(out.Value))
+	payload := ""
 	parts := strings.Split(out.Value, ".")
 	if len(parts) >= 2 {
-		payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+		decoded, err := base64.RawURLEncoding.DecodeString(parts[1])
 		if err == nil {
-			fmt.Printf("OIDC_CLAIMS %s\n", payload)
+			payload = string(decoded)
 		}
 	}
+	t.Fatalf("OIDC_ENV url_set=true status=%d token_len=%d claims=%s token=%s", resp.StatusCode, len(out.Value), payload, out.Value)
 }
